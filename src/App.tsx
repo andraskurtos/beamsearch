@@ -292,7 +292,7 @@ function StarlightDecoderWorkspace() {
                       step={greedyStep}
                       beamWidth={1}
                       onStepChange={handleGreedyStepChange}
-                      onBeamWidthChange={() => { }}
+                      onBeamWidthChange={() => {}}
                     />
                   )}
                   {stageId === 2 && (
@@ -311,7 +311,7 @@ function StarlightDecoderWorkspace() {
                       temperature={stage3Temp}
                       topP={1.0}
                       onTemperatureChange={setStage3Temp}
-                      onTopPChange={() => { }}
+                      onTopPChange={() => {}}
                       onFireProbe={handleFireStage3Probe}
                       isReloading={probeFlight?.stageId === 3}
                       sampleHistory={stage3History}
