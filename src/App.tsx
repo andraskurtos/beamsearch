@@ -56,11 +56,13 @@ function StarlightDecoderWorkspace() {
   // Stage 3 (Temperature) isolated state
   const [stage3Temp, setStage3Temp] = useState<number>(1.0);
   const [stage3History, setStage3History] = useState<string[]>([]);
+  const [stage3CalloutTrigger, setStage3CalloutTrigger] = useState<'slider' | 'probe'>('slider');
 
   // Stage 4 (Top-P Nucleus) isolated state
   const [stage4Temp, setStage4Temp] = useState<number>(1.5);
   const [stage4TopP, setStage4TopP] = useState<number>(1.0);
   const [stage4History, setStage4History] = useState<string[]>([]);
+  const [stage4CalloutTrigger, setStage4CalloutTrigger] = useState<'slider' | 'probe'>('slider');
 
   // Flying probe state for Stages 3 & 4
   const [probeFlight, setProbeFlight] = useState<ProbeFlightState | null>(null);
@@ -168,8 +170,14 @@ function StarlightDecoderWorkspace() {
   };
 
   // Stage 3 handlers
+  const handleStage3TempChange = (nextTemp: number) => {
+    setStage3Temp(nextTemp);
+    setStage3CalloutTrigger('slider');
+  };
+
   const recordStage3Sample = (picked: ScaledTokenProb) => {
     setStage3History((prev) => [picked.token, ...prev].slice(0, 5));
+    setStage3CalloutTrigger('probe');
     if (stage3Temp >= 1.2 && picked.category === 'creative') {
       markStageCompleted(3);
     }
@@ -190,6 +198,7 @@ function StarlightDecoderWorkspace() {
   // Stage 4 handlers
   const handleStage4TempChange = (nextTemp: number) => {
     setStage4Temp(nextTemp);
+    setStage4CalloutTrigger('slider');
     const nextDist = computeSamplingDistribution(LOGIT_CANDIDATES, nextTemp, stage4TopP);
     if (checkStage4Win(nextTemp, nextDist)) {
       markStageCompleted(4);
@@ -198,6 +207,7 @@ function StarlightDecoderWorkspace() {
 
   const handleStage4TopPChange = (nextTopP: number) => {
     setStage4TopP(nextTopP);
+    setStage4CalloutTrigger('slider');
     const nextDist = computeSamplingDistribution(LOGIT_CANDIDATES, stage4Temp, nextTopP);
     if (checkStage4Win(stage4Temp, nextDist)) {
       markStageCompleted(4);
@@ -206,6 +216,7 @@ function StarlightDecoderWorkspace() {
 
   const recordStage4Sample = (picked: ScaledTokenProb) => {
     setStage4History((prev) => [picked.token, ...prev].slice(0, 5));
+    setStage4CalloutTrigger('probe');
   };
 
   const handleSelectStage4TokenDirect = (picked: ScaledTokenProb) => {
@@ -310,7 +321,7 @@ function StarlightDecoderWorkspace() {
                       mode="temperature"
                       temperature={stage3Temp}
                       topP={1.0}
-                      onTemperatureChange={setStage3Temp}
+                      onTemperatureChange={handleStage3TempChange}
                       onTopPChange={() => {}}
                       onFireProbe={handleFireStage3Probe}
                       isReloading={probeFlight?.stageId === 3}
@@ -394,6 +405,7 @@ function StarlightDecoderWorkspace() {
                     distribution={stage3Dist}
                     lastSampledToken={stage3History[0] ?? null}
                     isProbeInFlight={probeFlight?.stageId === 3}
+                    calloutTrigger={stage3CalloutTrigger}
                     onSelectToken={handleSelectStage3TokenDirect}
                   />
                 </motion.div>
@@ -413,6 +425,7 @@ function StarlightDecoderWorkspace() {
                     distribution={stage4Dist}
                     lastSampledToken={stage4History[0] ?? null}
                     isProbeInFlight={probeFlight?.stageId === 4}
+                    calloutTrigger={stage4CalloutTrigger}
                     onSelectToken={handleSelectStage4TokenDirect}
                   />
                 </motion.div>

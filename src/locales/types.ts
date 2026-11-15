@@ -13,6 +13,52 @@ export interface StageLocaleEntry {
   mathTakeaways: string[];
 }
 
+export interface CalloutCopy {
+  tag: string;
+  text: string;
+  secondaryBadge?: string;
+}
+
+export interface CalloutsLocaleSchema {
+  greedy: {
+    step0: CalloutCopy;
+    step1: CalloutCopy;
+    step2: CalloutCopy;
+    step3: CalloutCopy;
+  };
+  beam: {
+    step0: CalloutCopy;
+    k1Warning: CalloutCopy;
+    step1: CalloutCopy;
+    step2: CalloutCopy;
+    step3: CalloutCopy;
+  };
+  temperature: {
+    probeSafe: CalloutCopy;
+    probeCreative: CalloutCopy;
+    probeTail: CalloutCopy;
+    frozen: CalloutCopy;
+    balanced: CalloutCopy;
+    hot: CalloutCopy;
+  };
+  topP: {
+    probeLanded: CalloutCopy;
+    tailExposed: CalloutCopy;
+    sweetSpot: CalloutCopy;
+    tooTight: CalloutCopy;
+    raiseTemp: CalloutCopy;
+  };
+}
+
+export function formatCallout(
+  template: string,
+  vars: Record<string, string | number>
+): string {
+  return template.replace(/\{(\w+)\}/g, (_, key: string) =>
+    vars[key] !== undefined ? String(vars[key]) : ''
+  );
+}
+
 export interface LocaleSchema {
   appTitle: string;
   appSubtitle: string;
@@ -74,4 +120,5 @@ export interface LocaleSchema {
     };
   };
   stages: Record<StageId, StageLocaleEntry>;
+  callouts: CalloutsLocaleSchema;
 }

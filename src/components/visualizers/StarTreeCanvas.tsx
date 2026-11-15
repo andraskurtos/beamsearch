@@ -1,5 +1,6 @@
 import { motion } from 'motion/react';
 import { useLocale } from '../../context/LocaleContext';
+import { formatCallout, type LocaleSchema } from '../../locales/types';
 import { BEAM_TREE_DATA, type StarTreeNode } from '../../data/decodingData';
 import { evaluateBeamSearch, type EvaluatedBeamPath } from '../../lib/decodingMath';
 
@@ -84,11 +85,141 @@ function getNodeState(
   return { status: 'pruned', cumulativeProb: bestMatch.cumulativeProb };
 }
 
+interface ResolvedTreeCallout {
+  primaryNodeId: string;
+  tailSide: 'left' | 'right';
+  tag: string;
+  tagColor: string;
+  text: string;
+  secondaryNodeId?: string;
+  secondaryBadge?: string;
+  secondaryColor?: string;
+}
+
+function resolveTreeCallout(
+  mode: 'greedy' | 'beam',
+  step: 0 | 1 | 2 | 3,
+  effectiveK: number,
+  t: LocaleSchema
+): ResolvedTreeCallout {
+  if (mode === 'greedy') {
+    if (step === 0) {
+      return {
+        primaryNodeId: 'root',
+        tailSide: 'left',
+        tag: t.callouts.greedy.step0.tag,
+        tagColor: 'bg-[#FFE600]',
+        text: t.callouts.greedy.step0.text,
+      };
+    }
+    if (step === 1) {
+      return {
+        primaryNodeId: 'n-nothing',
+        tailSide: 'left',
+        tag: t.callouts.greedy.step1.tag,
+        tagColor: 'bg-[#FF6B6B]',
+        text: t.callouts.greedy.step1.text,
+        secondaryNodeId: 'n-a',
+        secondaryBadge: t.callouts.greedy.step1.secondaryBadge,
+        secondaryColor: 'bg-[#E5E7EB]',
+      };
+    }
+    if (step === 2) {
+      return {
+        primaryNodeId: 'n-nothing-at',
+        tailSide: 'left',
+        tag: t.callouts.greedy.step2.tag,
+        tagColor: 'bg-[#FF6B6B]',
+        text: t.callouts.greedy.step2.text,
+        secondaryNodeId: 'n-a-glowing',
+        secondaryBadge: t.callouts.greedy.step2.secondaryBadge,
+        secondaryColor: 'bg-[#FFE600]',
+      };
+    }
+    return {
+      primaryNodeId: 'n-nothing-at-all',
+      tailSide: 'right',
+      tag: t.callouts.greedy.step3.tag,
+      tagColor: 'bg-[#FF6B6B]',
+      text: t.callouts.greedy.step3.text,
+      secondaryNodeId: 'n-a-glowing-nebula',
+      secondaryBadge: t.callouts.greedy.step3.secondaryBadge,
+      secondaryColor: 'bg-[#A7F3D0]',
+    };
+  }
+
+  // Beam mode
+  if (step === 0) {
+    return {
+      primaryNodeId: 'root',
+      tailSide: 'left',
+      tag: formatCallout(t.callouts.beam.step0.tag, { k: effectiveK }),
+      tagColor: 'bg-[#FFE600]',
+      text: formatCallout(t.callouts.beam.step0.text, { k: effectiveK }),
+    };
+  }
+
+  if (effectiveK === 1) {
+    const k1NodeMap: Record<1 | 2 | 3, string> = {
+      1: 'n-nothing',
+      2: 'n-nothing-at',
+      3: 'n-nothing-at-all',
+    };
+    return {
+      primaryNodeId: k1NodeMap[step],
+      tailSide: step === 3 ? 'right' : 'left',
+      tag: t.callouts.beam.k1Warning.tag,
+      tagColor: 'bg-[#FF6B6B]',
+      text: t.callouts.beam.k1Warning.text,
+    };
+  }
+
+  if (step === 1) {
+    return {
+      primaryNodeId: 'n-a',
+      tailSide: 'left',
+      tag: formatCallout(t.callouts.beam.step1.tag, { k: effectiveK }),
+      tagColor: 'bg-[#A7F3D0]',
+      text: formatCallout(t.callouts.beam.step1.text, { k: effectiveK }),
+      secondaryNodeId: 'n-nothing',
+      secondaryBadge: t.callouts.beam.step1.secondaryBadge,
+      secondaryColor: 'bg-[#FF6B6B]',
+    };
+  }
+
+  if (step === 2) {
+    return {
+      primaryNodeId: 'n-a-glowing',
+      tailSide: 'left',
+      tag: t.callouts.beam.step2.tag,
+      tagColor: 'bg-[#FFE600]',
+      text: t.callouts.beam.step2.text,
+      secondaryNodeId: 'n-nothing-at',
+      secondaryBadge: t.callouts.beam.step2.secondaryBadge,
+      secondaryColor: 'bg-[#A7F3D0]',
+    };
+  }
+
+  return {
+    primaryNodeId: 'n-a-glowing-nebula',
+    tailSide: 'right',
+    tag: t.callouts.beam.step3.tag,
+    tagColor: 'bg-[#A7F3D0]',
+    text: formatCallout(t.callouts.beam.step3.text, { k: effectiveK }),
+  };
+}
+
 export function StarTreeCanvas({ mode, step, beamWidth }: StarTreeCanvasProps) {
   const { t } = useLocale();
   const effectiveK = mode === 'greedy' ? 1 : beamWidth;
   const paths = evaluateBeamSearch(BEAM_TREE_DATA, effectiveK, step);
   const winningPath = paths.find((p) => p.status === 'winner');
+  const callout = resolveTreeCallout(mode, step, effectiveK, t);
+  const primaryCoords = NODE_COORDS[callout.primaryNodeId];
+  const primaryBoxHalfW = primaryCoords.depth === 0 ? 52.5 : 68;
+  const secondaryCoords = callout.secondaryNodeId
+    ? NODE_COORDS[callout.secondaryNodeId]
+    : undefined;
 
   return (
     <div className="flex flex-col h-full justify-between gap-4">
@@ -165,14 +296,15 @@ export function StarTreeCanvas({ mode, step, beamWidth }: StarTreeCanvasProps) {
         </div>
       </div>
 
-      {/* SVG Star-Token Tree */}
+      {/* SVG Star-Token Tree + Floating Explanatory Bubbles */}
       <div className="brutal-border-sm bg-[#FFFDF7]/95 p-2 overflow-x-auto">
-        <svg
-          viewBox="0 0 920 445"
-          className="w-full h-auto min-w-[680px] select-none"
-          role="img"
-          aria-label="Star-Token Beam Search Tree"
-        >
+        <div className="relative min-w-[680px]">
+          <svg
+            viewBox="0 0 920 445"
+            className="w-full h-auto select-none block"
+            role="img"
+            aria-label="Star-Token Beam Search Tree"
+          >
           {/* Step Column Headers & Active Step Highlight Column */}
           {[
             { label: t.ui.rootLabel, x: 70 },
@@ -392,7 +524,81 @@ export function StarTreeCanvas({ mode, step, beamWidth }: StarTreeCanvasProps) {
               </g>
             );
           })}
-        </svg>
+          </svg>
+
+          {/* Primary Floating Comic Speech Bubble (Option A) */}
+          <motion.div
+            key={`callout-${mode}-${step}-${effectiveK}-${callout.primaryNodeId}`}
+            data-testid="tree-callout-bubble"
+            data-target-node={callout.primaryNodeId}
+            data-tail-side={callout.tailSide}
+            initial={{ scale: 0.88, y: 6 }}
+            animate={{ scale: 1, y: 0 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+            style={
+              callout.tailSide === 'left'
+                ? {
+                    left: `${((primaryCoords.x + primaryBoxHalfW + 14) / 920) * 100}%`,
+                    top: `${Math.min(Math.max((primaryCoords.y / 445) * 100, 16), 82)}%`,
+                  }
+                : {
+                    right: `${((920 - (primaryCoords.x - primaryBoxHalfW - 14)) / 920) * 100}%`,
+                    top: `${Math.min(Math.max((primaryCoords.y / 445) * 100, 16), 82)}%`,
+                  }
+            }
+            className="absolute -translate-y-1/2 z-20 w-[235px] md:w-[265px] bg-[#FFFDF7] brutal-border brutal-shadow p-2.5 pointer-events-none"
+          >
+            {/* Comic Triangle Pointer Tail */}
+            {callout.tailSide === 'left' ? (
+              <span
+                aria-hidden="true"
+                className="absolute -left-2.5 top-1/2 -translate-y-1/2 w-0 h-0 border-y-[8px] border-y-transparent border-r-[10px] border-r-black"
+              />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="absolute -right-2.5 top-1/2 -translate-y-1/2 w-0 h-0 border-y-[8px] border-y-transparent border-l-[10px] border-l-black"
+              />
+            )}
+
+            <span
+              className={`inline-block font-mono text-[10px] font-bold uppercase px-1.5 py-0.5 brutal-border-sm mb-1 ${callout.tagColor}`}
+            >
+              {callout.tag}
+            </span>
+            <p className="text-[11px] leading-snug font-medium text-black">
+              {callout.text}
+            </p>
+          </motion.div>
+
+          {/* Secondary Comparison Mini-Badge (Option A) */}
+          {callout.secondaryNodeId && callout.secondaryBadge && secondaryCoords && (
+            <motion.div
+              key={`sec-${mode}-${step}-${callout.secondaryNodeId}`}
+              data-testid="tree-secondary-badge"
+              data-secondary-node={callout.secondaryNodeId}
+              initial={{ scale: 0.8, x: 6 }}
+              animate={{ scale: 1, x: 0 }}
+              transition={{ type: 'spring', stiffness: 380, damping: 22 }}
+              style={
+                secondaryCoords.depth === 3
+                  ? {
+                      right: `${((920 - (secondaryCoords.x - 68 - 10)) / 920) * 100}%`,
+                      top: `${(secondaryCoords.y / 445) * 100}%`,
+                    }
+                  : {
+                      left: `${((secondaryCoords.x + 68 + 10) / 920) * 100}%`,
+                      top: `${(secondaryCoords.y / 445) * 100}%`,
+                    }
+              }
+              className={`absolute -translate-y-1/2 z-10 px-2 py-0.5 font-mono text-[10px] font-bold brutal-border-sm brutal-shadow-sm whitespace-nowrap pointer-events-none ${
+                callout.secondaryColor ?? 'bg-[#FFE600]'
+              }`}
+            >
+              {callout.secondaryBadge}
+            </motion.div>
+          )}
+        </div>
       </div>
 
       {/* Legend Bar */}

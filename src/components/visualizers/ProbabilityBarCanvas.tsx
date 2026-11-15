@@ -1,5 +1,6 @@
 import { motion } from 'motion/react';
 import { useLocale } from '../../context/LocaleContext';
+import { formatCallout, type LocaleSchema } from '../../locales/types';
 import type { ScaledTokenProb } from '../../lib/decodingMath';
 
 interface ProbabilityBarCanvasProps {
@@ -9,7 +10,148 @@ interface ProbabilityBarCanvasProps {
   distribution: ScaledTokenProb[];
   lastSampledToken: string | null;
   isProbeInFlight?: boolean;
+  calloutTrigger?: 'slider' | 'probe';
   onSelectToken?: (item: ScaledTokenProb) => void;
+}
+
+interface ResolvedSamplingCallout {
+  targetToken: string;
+  tag: string;
+  tagColor: string;
+  text: string;
+}
+
+function resolveSamplingCallout(
+  mode: 'temperature' | 'top-p',
+  temperature: number,
+  topP: number,
+  distribution: ScaledTokenProb[],
+  lastSampledToken: string | null,
+  isProbeInFlight: boolean,
+  calloutTrigger: 'slider' | 'probe',
+  nucleusCount: number,
+  t: LocaleSchema
+): ResolvedSamplingCallout | null {
+  if (calloutTrigger === 'probe') {
+    if (isProbeInFlight || !lastSampledToken) {
+      return null;
+    }
+    const sampledItem = distribution.find((d) => d.token === lastSampledToken);
+    if (sampledItem) {
+      const displayProb = mode === 'top-p' ? sampledItem.finalProb : sampledItem.rawProb;
+      const vars = {
+        token: sampledItem.token,
+        pct: (displayProb * 100).toFixed(1),
+        T: temperature.toFixed(1),
+        p: topP.toFixed(2),
+        pPct: Math.round(topP * 100),
+        count: nucleusCount,
+      };
+
+      if (mode === 'top-p') {
+        return {
+          targetToken: sampledItem.token,
+          tag: formatCallout(t.callouts.topP.probeLanded.tag, vars),
+          tagColor: 'bg-[#FFE600]',
+          text: formatCallout(t.callouts.topP.probeLanded.text, vars),
+        };
+      }
+
+      if (sampledItem.category === 'creative') {
+        return {
+          targetToken: sampledItem.token,
+          tag: formatCallout(t.callouts.temperature.probeCreative.tag, vars),
+          tagColor: 'bg-[#FFE600]',
+          text: formatCallout(t.callouts.temperature.probeCreative.text, vars),
+        };
+      }
+
+      if (sampledItem.category === 'tail') {
+        return {
+          targetToken: sampledItem.token,
+          tag: formatCallout(t.callouts.temperature.probeTail.tag, vars),
+          tagColor: 'bg-[#FF6B6B]',
+          text: formatCallout(t.callouts.temperature.probeTail.text, vars),
+        };
+      }
+
+      return {
+        targetToken: sampledItem.token,
+        tag: formatCallout(t.callouts.temperature.probeSafe.tag, vars),
+        tagColor: 'bg-[#A7F3D0]',
+        text: formatCallout(t.callouts.temperature.probeSafe.text, vars),
+      };
+    }
+    return null;
+  }
+
+  // Slider state
+  const nebulaItem = distribution.find((d) => d.token === 'nebula');
+  const nebulaPct = nebulaItem ? (nebulaItem.rawProb * 100).toFixed(1) : '99.0';
+  const baseVars = {
+    T: temperature.toFixed(1),
+    p: topP.toFixed(2),
+    pPct: Math.round(topP * 100),
+    pct: nebulaPct,
+    count: nucleusCount,
+  };
+
+  if (mode === 'temperature') {
+    if (temperature <= 0.4) {
+      return {
+        targetToken: 'nebula',
+        tag: formatCallout(t.callouts.temperature.frozen.tag, baseVars),
+        tagColor: 'bg-[#E0E7FF]',
+        text: formatCallout(t.callouts.temperature.frozen.text, baseVars),
+      };
+    }
+    if (temperature < 1.2) {
+      return {
+        targetToken: 'nebula',
+        tag: formatCallout(t.callouts.temperature.balanced.tag, baseVars),
+        tagColor: 'bg-[#A7F3D0]',
+        text: formatCallout(t.callouts.temperature.balanced.text, baseVars),
+      };
+    }
+    return {
+      targetToken: 'leviathan',
+      tag: formatCallout(t.callouts.temperature.hot.tag, baseVars),
+      tagColor: 'bg-[#FFE600]',
+      text: formatCallout(t.callouts.temperature.hot.text, baseVars),
+    };
+  }
+
+  // Top-P mode
+  if (topP > 0.9) {
+    return {
+      targetToken: 'banana',
+      tag: formatCallout(t.callouts.topP.tailExposed.tag, baseVars),
+      tagColor: 'bg-[#FF6B6B]',
+      text: formatCallout(t.callouts.topP.tailExposed.text, baseVars),
+    };
+  }
+  if (topP < 0.8) {
+    return {
+      targetToken: 'cathedral',
+      tag: formatCallout(t.callouts.topP.tooTight.tag, baseVars),
+      tagColor: 'bg-[#E0E7FF]',
+      text: formatCallout(t.callouts.topP.tooTight.text, baseVars),
+    };
+  }
+  if (temperature >= 1.3) {
+    return {
+      targetToken: 'cathedral',
+      tag: formatCallout(t.callouts.topP.sweetSpot.tag, baseVars),
+      tagColor: 'bg-[#A7F3D0]',
+      text: formatCallout(t.callouts.topP.sweetSpot.text, baseVars),
+    };
+  }
+  return {
+    targetToken: 'leviathan',
+    tag: formatCallout(t.callouts.topP.raiseTemp.tag, baseVars),
+    tagColor: 'bg-[#FFE600]',
+    text: formatCallout(t.callouts.topP.raiseTemp.text, baseVars),
+  };
 }
 
 export function ProbabilityBarCanvas({
@@ -19,10 +161,22 @@ export function ProbabilityBarCanvas({
   distribution,
   lastSampledToken,
   isProbeInFlight = false,
+  calloutTrigger = 'slider',
   onSelectToken,
 }: ProbabilityBarCanvasProps) {
   const { t } = useLocale();
   const nucleusCount = distribution.filter((d) => d.inNucleus).length;
+  const callout = resolveSamplingCallout(
+    mode,
+    temperature,
+    topP,
+    distribution,
+    lastSampledToken,
+    isProbeInFlight,
+    calloutTrigger,
+    nucleusCount,
+    t
+  );
 
   return (
     <div className="flex flex-col h-full justify-between gap-4">
@@ -94,6 +248,8 @@ export function ProbabilityBarCanvas({
               barFill = 'bg-[#E5E7EB]';
             }
 
+            const isBottomRow = item.token === 'banana' || item.token === '404_error';
+
             return (
               <div
                 key={item.token}
@@ -104,7 +260,7 @@ export function ProbabilityBarCanvas({
                     onSelectToken(item);
                   }
                 }}
-                className={`brutal-border-sm p-2 transition-all ${
+                className={`relative brutal-border-sm p-2 transition-all ${
                   !item.inNucleus
                     ? 'bg-[#E5E7EB] opacity-65 cursor-not-allowed'
                     : showLanded
@@ -175,6 +331,41 @@ export function ProbabilityBarCanvas({
                     className={`h-full ${barFill} border-r-2 border-black`}
                   />
                 </div>
+
+                {/* Option A Floating Speech Bubble Anchored to Target Token Row */}
+                {callout && callout.targetToken === item.token && (
+                  <motion.div
+                    key={`sampling-callout-${mode}-${callout.targetToken}-${callout.tag}`}
+                    data-testid="sampling-callout-bubble"
+                    data-target-token={item.token}
+                    initial={{ scale: 0.92, y: isBottomRow ? 4 : -4 }}
+                    animate={{ scale: 1, y: 0 }}
+                    transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+                    className={`absolute left-3 right-3 z-20 bg-[#FFFDF7] brutal-border brutal-shadow p-2.5 text-black pointer-events-none ${
+                      isBottomRow ? 'bottom-full mb-2' : 'top-full mt-2'
+                    }`}
+                  >
+                    {isBottomRow ? (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -bottom-2.5 left-6 w-0 h-0 border-x-[8px] border-x-transparent border-t-[10px] border-t-black"
+                      />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -top-2.5 left-6 w-0 h-0 border-x-[8px] border-x-transparent border-b-[10px] border-b-black"
+                      />
+                    )}
+                    <span
+                      className={`inline-block font-mono text-[10px] font-bold uppercase px-1.5 py-0.5 brutal-border-sm mb-1 ${callout.tagColor}`}
+                    >
+                      {callout.tag}
+                    </span>
+                    <p className="text-[11px] leading-snug font-medium text-black">
+                      {callout.text}
+                    </p>
+                  </motion.div>
+                )}
               </div>
             );
           })}

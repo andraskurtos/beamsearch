@@ -153,4 +153,99 @@ export const en: LocaleSchema = {
       ],
     },
   },
+  callouts: {
+    greedy: {
+      step0: {
+        tag: 'READY • k = 1',
+        text: 'With k = 1, the scanner can only keep the single highest-probability word at the next hop.',
+      },
+      step1: {
+        tag: 'STEP 1 • GREEDY PICK',
+        text: 'Since "nothing" has the highest probability (0.45 vs. "a" at 0.40), Greedy locks onto it and permanently prunes "a", "two", and "earth".',
+        secondaryBadge: '✕ Pruned (0.40)',
+      },
+      step2: {
+        tag: 'STEP 2 • LOCAL TRAP',
+        text: '"at" (0.25) is the highest option on this branch (P = 0.113). Notice "glowing" below has a huge 0.85 probability (P = 0.340)—but we cannot reach it because we pruned "a"!',
+        secondaryBadge: '◀ ⚡ 0.85 (P=0.340) Unreachable!',
+      },
+      step3: {
+        tag: 'STEP 3 • DEAD END',
+        text: 'Trapped in "nothing at all." (P = 0.045). Being too greedy at Step 1 cost us "a glowing nebula." (P = 0.306—nearly 7× more likely overall!).',
+        secondaryBadge: '◀ ★ P=0.306 Missed!',
+      },
+    },
+    beam: {
+      step0: {
+        tag: 'BEAM WINDOW • k = {k}',
+        text: 'Beam width is k = {k}. The scanner will keep the top {k} candidate routes alive in parallel at every step.',
+      },
+      k1Warning: {
+        tag: 'WARNING • k = 1 IS GREEDY',
+        text: 'With k = 1, Beam Search collapses back into Greedy Search and falls into the "nothing at all." trap (P = 0.045). Widen k to ≥ 2!',
+      },
+      step1: {
+        tag: 'STEP 1 • PARALLEL BEAMS',
+        text: 'Because k = {k}, we keep "nothing" (0.45) AND "a" (0.40) alive in parallel instead of pruning "a" too early!',
+        secondaryBadge: '★ #1 for now (0.45)',
+      },
+      step2: {
+        tag: 'STEP 2 • PLOT TWIST!',
+        text: '"a" → "glowing" jumps to 0.40 × 0.85 = 0.340, overtaking "nothing" → "at" (0.113) as the #1 route!',
+        secondaryBadge: '● #2 Beam (P=0.113)',
+      },
+      step3: {
+        tag: 'STEP 3 • GLOBAL WINNER',
+        text: '"a glowing nebula." wins with P = 0.306! Keeping {k} beams open let a slightly weaker first word lead to a 7× stronger full sentence.',
+      },
+    },
+    temperature: {
+      probeSafe: {
+        tag: '🎯 PROBE LANDED • SAFE',
+        text: 'Picked "{token}" ({pct}%). High probability makes safe words reliable, though predictable.',
+      },
+      probeCreative: {
+        tag: '🎯 PROBE LANDED • CREATIVE!',
+        text: 'Bullseye! At T = {T}, the flattened curve gave "{token}" enough probability ({pct}%) for the random probe to catch it.',
+      },
+      probeTail: {
+        tag: '⚠️ PROBE LANDED • TAIL NOISE',
+        text: 'Uh oh—landed on "{token}" ({pct}%). High temperature flattens the curve so much that nonsense tokens can slip in!',
+      },
+      frozen: {
+        tag: 'FROZEN • T = {T}',
+        text: 'Dividing logits by a tiny temperature exaggerates the leader—"nebula" swallows {pct}% of the probability mass.',
+      },
+      balanced: {
+        tag: 'BALANCED • T = {T}',
+        text: 'Safe words ("nebula", "star", "planet") still dominate, while creative words below have only a small slice.',
+      },
+      hot: {
+        tag: 'HOT • T = {T}',
+        text: 'The curve flattens out! Creative words ("leviathan", "monolith", "cathedral") wake up—but tail noise ("banana", "404_error") is also rising.',
+      },
+    },
+    topP: {
+      probeLanded: {
+        tag: '🎯 NUCLEUS SAMPLE',
+        text: 'Sampled "{token}" ({pct}% re-normalized) strictly from the {count} tokens inside the active Top-P shield.',
+      },
+      tailExposed: {
+        tag: 'TAIL EXPOSED • Top-P = {p}',
+        text: 'The cumulative threshold ({pPct}%) is too wide—nonsense tail tokens ("banana", "404_error") are still inside the active Nucleus!',
+      },
+      sweetSpot: {
+        tag: '✨ SWEET SPOT • Top-P = {p}',
+        text: 'Top tokens reach {pPct}% right after "cathedral". "banana" and "404_error" are sliced off (0%), and the remaining 6 words re-normalize to 100%!',
+      },
+      tooTight: {
+        tag: 'SHIELD TOO TIGHT • Top-P = {p}',
+        text: 'At {pPct}%, the cutoff slices off creative words like "cathedral" too, restricting the model back to safe words.',
+      },
+      raiseTemp: {
+        tag: 'RAISE TEMPERATURE • T = {T}',
+        text: 'Your Top-P shield ({pPct}%) is set well, but T = {T} is still cool—raise Temperature ≥ 1.3 so creative tokens get more weight!',
+      },
+    },
+  },
 };

@@ -153,4 +153,99 @@ export const hu: LocaleSchema = {
       ],
     },
   },
+  callouts: {
+    greedy: {
+      step0: {
+        tag: 'KÉSZENLÉT • k = 1',
+        text: 'k = 1 mellett a szkenner csak az egyetlen legmagasabb valószínűségű szót tudja megtartani a következő ugrásnál.',
+      },
+      step1: {
+        tag: '1. LÉPÉS • MOHÓ VÁLASZTÁS',
+        text: 'Mivel a "nothing" valószínűsége a legnagyobb (0.45 vs. "a" = 0.40), a mohó algoritmus azonnal ezt választja, és végleg eldobja az "a", "two" és "earth" ágakat.',
+        secondaryBadge: '✕ Eldobva (0.40)',
+      },
+      step2: {
+        tag: '2. LÉPÉS • LOKÁLIS CSAPDA',
+        text: 'Ezen az ágon az "at" (0.25) a legjobb választás (P = 0.113). Figyeld meg lent a "glowing" csomópontot: 0.85 a valószínűsége (P = 0.340) — de már nem érhetjük el, mert az 1. lépésben eldobtuk az "a"-t!',
+        secondaryBadge: '◀ ⚡ 0.85 (P=0.340) Elérhetetlen!',
+      },
+      step3: {
+        tag: '3. LÉPÉS • ZSÁKUTCA',
+        text: 'Beragadtunk a "nothing at all." mondatba (P = 0.045). A túl mohó 1. lépés miatt lemaradtunk az "a glowing nebula." útvonalról (P = 0.306 — közel 7× valószínűbb!).',
+        secondaryBadge: '◀ ★ P=0.306 Elszalasztva!',
+      },
+    },
+    beam: {
+      step0: {
+        tag: 'NYALÁB ABLAK • k = {k}',
+        text: 'A nyalábszélesség k = {k}. A szkenner minden lépésben párhuzamosan életben tartja a legjobb {k} útvonalat.',
+      },
+      k1Warning: {
+        tag: 'FIGYELEM • k = 1 MOHÓ (GREEDY)',
+        text: 'k = 1 esetén a nyalábkeresés visszaesik a sima mohó (Greedy) keresésbe, és újra a "nothing at all." csapdába fut (P = 0.045). Növeld k értékét ≥ 2-re!',
+      },
+      step1: {
+        tag: '1. LÉPÉS • PÁRHUZAMOS NYALÁBOK',
+        text: 'Mivel k = {k}, a "nothing" (0.45) ÉS az "a" (0.40) ágat is életben tartjuk párhuzamosan ahelyett, hogy túl korán eldobnánk az "a"-t!',
+        secondaryBadge: '★ Egyelőre #1 (0.45)',
+      },
+      step2: {
+        tag: '2. LÉPÉS • FORDULAT!',
+        text: 'Az "a" → "glowing" ág 0.40 × 0.85 = 0.340-re ugrik, és átveszi az #1 vezetést a "nothing" → "at" (0.113) ágtól!',
+        secondaryBadge: '● #2 Nyaláb (P=0.113)',
+      },
+      step3: {
+        tag: '3. LÉPÉS • GLOBÁLIS GYŐZTES',
+        text: 'Az "a glowing nebula." győz P = 0.306 értékkel! A {k} nyaláb nyitva tartása lehetővé tette, hogy a kicsit gyengébb első szó 7× erősebb teljes mondathoz vezessen.',
+      },
+    },
+    temperature: {
+      probeSafe: {
+        tag: '🎯 SZONDA BECSAPÓDOTT • BIZTONSÁGOS',
+        text: 'A szonda a "{token}" ({pct}%) szóra érkezett. A magas valószínűség megbízhatóvá, de kiszámíthatóvá teszi.',
+      },
+      probeCreative: {
+        tag: '🎯 SZONDA BECSAPÓDOTT • KREATÍV!',
+        text: 'Telitalálat! T = {T} mellett a kilapított görbe elég esélyt ({pct}%) adott a "{token}" szónak ahhoz, hogy a szonda eltalálja.',
+      },
+      probeTail: {
+        tag: '⚠️ SZONDA BECSAPÓDOTT • FAROK ZAJ',
+        text: 'Hoppá — a szonda a "{token}" ({pct}%) zajra esett. A magas hőmérséklet annyira kilapítja az eloszlást, hogy értelmetlen szavak is becsúszhatnak!',
+      },
+      frozen: {
+        tag: 'BEFAGYVA • T = {T}',
+        text: 'A logitok apró hőmérséklettel való osztása felnagyítja az első helyezett előnyét — a "nebula" elnyeli a valószínűség {pct}%-át.',
+      },
+      balanced: {
+        tag: 'KIEGYENSÚLYOZOTT • T = {T}',
+        text: 'A biztonságos szavak ("nebula", "star", "planet") dominálnak, míg a kreatív szavaknak csak kis szelet jut.',
+      },
+      hot: {
+        tag: 'FORRÓ • T = {T}',
+        text: 'Az eloszlás kilsimul! A kreatív szavak ("leviathan", "monolith", "cathedral") felélednek — de a farok zaj ("banana", "404_error") is erősödik.',
+      },
+    },
+    topP: {
+      probeLanded: {
+        tag: '🎯 NUKLEUSZ TALÁLAT',
+        text: 'A "{token}" ({pct}% újranormálva) szót választottuk szigorúan az aktív Top-P pajzson belüli {count} tokenből.',
+      },
+      tailExposed: {
+        tag: 'FAROK NYITVA • Top-P = {p}',
+        text: 'A kumulatív küszöb ({pPct}%) túl tág — az értelmetlen farok tokenek ("banana", "404_error") még mindig bent vannak az aktív Nukleuszban!',
+      },
+      sweetSpot: {
+        tag: '✨ OPTIMÁLIS ZÓNA • Top-P = {p}',
+        text: 'A vezető szavak összege pont a "cathedral" után éri el a {pPct}%-ot. A "banana" és "404_error" levágódik (0%), a 6 túlélő szó pedig 100%-ra normálódik!',
+      },
+      tooTight: {
+        tag: 'TÚL SZŰK PAJZS • Top-P = {p}',
+        text: '{pPct}%-nál a vágás már a kreatív szavakat (pl. "cathedral") is kizárja, visszaszorítva a modellt a biztonságos szavakra.',
+      },
+      raiseTemp: {
+        tag: 'EMELD A HŐMÉRSÉKLETET • T = {T}',
+        text: 'A Top-P pajzs ({pPct}%) jó helyen van, de T = {T} még túl hűvös — emeld a hőmérsékletet T ≥ 1.3-ra, hogy a kreatív szavak megerősödjenek!',
+      },
+    },
+  },
 };
