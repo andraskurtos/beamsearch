@@ -23,7 +23,8 @@ export const hu: LocaleSchema = {
     hideMath: 'LLM MATEMATIKA ELREJTÉSE',
     nextStage: 'KÖVETKEZŐ SZEKTOR →',
     prevStage: '← ELŐZŐ SZEKTOR',
-    stepAutopilot: 'ROBOTPILÓTA LÉPTETÉSE (MOHÓ)',
+    stepAutopilot: 'ROBOTPILÓTA LÉPTETÉSE',
+    backstep: 'VISSZALÉPÉS',
     reset: 'ÚTVONAL ALAPHELYZETBE',
     beamWidthLabel: 'NYALÁBSZÉLESSÉG (k)',
     stepLabel: 'UGRÁSI LÉPÉS',
@@ -107,7 +108,7 @@ export const hu: LocaleSchema = {
         'Hogyan kerülhetjük el a Mohó Csapdát anélkül, hogy az univerzum összes csillagát végigszámolnánk? Ahelyett, hogy azonnal egyetlen csillag mellett köteleződnénk el, kiszélesítjük a radart, és egyszerre k párhuzamos szkenner-nyalábot vetítünk ki!',
       metaphorDetail:
         'Ha a Nyalábszélességet k ≥ 2 értékre húzod, a hajó az 1. lépésben életben tartja a "nothing" (0.45) ÉS az "a" (0.40) ágat is. A 2. lépésben a szkenner összeszorozza a részútvonalak esélyeit: az "a glowing" 0.340-re (0.40 × 0.85) ugrik, lehagyva a "nothing at" (0.113) ágat! A 3. lépésre a Beam Search rálép az "a glowing nebula." (P = 0.306) főútra — ami közel 7-szer erősebb a mohó útvonalnál —, a gyengébb ágakat pedig levágja (PRUNED).',
-      goalText: 'Húzd a Nyalábszélesség (k) csúszkát legalább 2-re a 3. lépésben az "a glowing nebula." (P = 0.306) útvonal felfedezéséhez!',
+      goalText: 'Állítsd a Nyalábszélesség (k) csúszkát legalább 2-re, és léptesd a robotpilótát a 3. lépésig az "a glowing nebula." (P = 0.306) útvonal felfedezéséhez!',
       mathTitle: 'A motorháztető alatt: Beam Search és Log-Valószínűségek',
       mathFormula: 'score(y_{1:t}) = ∑_{i=1..t} log P(y_i | y_<i)',
       mathScaffold:

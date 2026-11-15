@@ -23,7 +23,8 @@ export const en: LocaleSchema = {
     hideMath: 'HIDE LLM MATH',
     nextStage: 'NEXT SECTOR →',
     prevStage: '← PREV SECTOR',
-    stepAutopilot: 'STEP AUTOPILOT (GREEDY)',
+    stepAutopilot: 'STEP AUTOPILOT',
+    backstep: 'BACKSTEP',
     reset: 'RESET ROUTE',
     beamWidthLabel: 'BEAM WIDTH (k)',
     stepLabel: 'JUMP STEP',
@@ -107,7 +108,7 @@ export const en: LocaleSchema = {
         'How do we escape the Greedy Trap without exploring every star in the galaxy? Instead of committing to one star immediately, we widen our scanner to project k parallel sensor beams at once!',
       metaphorDetail:
         'When you set Beam Width k ≥ 2, the ship keeps both "nothing" (0.45) and "a" (0.40) alive at Step 1. At Step 2, the scanner multiplies the cumulative path scores: "a glowing" surges ahead to 0.340 (0.40 × 0.85), overtaking "nothing at" (0.113)! By Step 3, Beam Search locks onto "a glowing nebula." (P = 0.306)—nearly 7× stronger than the greedy route—and prunes the weaker branches.',
-      goalText: 'Drag the Beam Width (k) slider to 2 or higher at Step 3 to rescue the signal and lock onto "a glowing nebula." (P = 0.306).',
+      goalText: 'Set Beam Width (k) to 2 or higher and step the autopilot to Step 3 to rescue the signal and lock onto "a glowing nebula." (P = 0.306).',
       mathTitle: 'Under the Hood: Beam Search & Log-Probabilities',
       mathFormula: 'score(y_{1:t}) = ∑_{i=1..t} log P(y_i | y_<i)',
       mathScaffold:

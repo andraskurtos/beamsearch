@@ -1,4 +1,5 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef, type MouseEvent } from 'react';
+import { motion } from 'motion/react';
 import { LocaleProvider, useLocale } from './context/LocaleContext';
 import type { StageId } from './locales/types';
 import { TopNavBar } from './components/TopNavBar';
@@ -15,6 +16,17 @@ import {
 } from './lib/decodingMath';
 
 const PLAYABLE_STAGE_IDS: StageId[] = [1, 2, 3, 4];
+const PROBE_FLIGHT_MS = 450;
+
+interface ProbeFlightState {
+  id: number;
+  stageId: 3 | 4;
+  token: string;
+  startX: number;
+  startY: number;
+  endX: number;
+  endY: number;
+}
 
 function checkStage4Win(temp: number, dist: ScaledTokenProb[]): boolean {
   if (temp < 1.3) return false;
@@ -38,8 +50,8 @@ function StarlightDecoderWorkspace() {
   const [greedyStep, setGreedyStep] = useState<0 | 1 | 2 | 3>(0);
 
   // Stage 2 (Beam Search) isolated state
-  const [beamStep, setBeamStep] = useState<0 | 1 | 2 | 3>(3);
-  const [beamWidth, setBeamWidth] = useState<number>(1);
+  const [beamStep, setBeamStep] = useState<0 | 1 | 2 | 3>(0);
+  const [beamWidth, setBeamWidth] = useState<number>(2);
 
   // Stage 3 (Temperature) isolated state
   const [stage3Temp, setStage3Temp] = useState<number>(1.0);
@@ -49,6 +61,18 @@ function StarlightDecoderWorkspace() {
   const [stage4Temp, setStage4Temp] = useState<number>(1.5);
   const [stage4TopP, setStage4TopP] = useState<number>(1.0);
   const [stage4History, setStage4History] = useState<string[]>([]);
+
+  // Flying probe state for Stages 3 & 4
+  const [probeFlight, setProbeFlight] = useState<ProbeFlightState | null>(null);
+  const flightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (flightTimerRef.current) {
+        clearTimeout(flightTimerRef.current);
+      }
+    };
+  }, []);
 
   const [completedStages, setCompletedStages] = useState<Record<StageId, boolean>>({
     0: true,
@@ -95,6 +119,54 @@ function StarlightDecoderWorkspace() {
     }
   };
 
+  const clearProbeFlight = () => {
+    if (flightTimerRef.current) {
+      clearTimeout(flightTimerRef.current);
+      flightTimerRef.current = null;
+    }
+    setProbeFlight(null);
+  };
+
+  const launchProbeFlight = (
+    stageId: 3 | 4,
+    token: string,
+    buttonEl: HTMLButtonElement
+  ) => {
+    const btnRect = buttonEl.getBoundingClientRect();
+    const startX =
+      btnRect.right > 0 ? Math.max(btnRect.left, btnRect.right - 90) : btnRect.left + 14;
+    const startY = btnRect.top + Math.max(0, (btnRect.height - 20) / 2);
+
+    const targetEl =
+      document.querySelector(`[data-probe-target="${token}"]`) ??
+      document.querySelector(`[data-testid="token-bar-${token}"]`);
+    const targetRect = targetEl?.getBoundingClientRect();
+
+    const hasRealCoords =
+      targetRect && (targetRect.width > 0 || targetRect.top > 0 || targetRect.left > 0);
+    const endX = hasRealCoords ? targetRect.left : startX + 360;
+    const endY = hasRealCoords ? targetRect.top - 2 : startY - 32;
+
+    if (flightTimerRef.current) {
+      clearTimeout(flightTimerRef.current);
+    }
+
+    setProbeFlight({
+      id: Date.now() + Math.random(),
+      stageId,
+      token,
+      startX,
+      startY,
+      endX,
+      endY,
+    });
+
+    flightTimerRef.current = setTimeout(() => {
+      setProbeFlight(null);
+      flightTimerRef.current = null;
+    }, PROBE_FLIGHT_MS);
+  };
+
   // Stage 3 handlers
   const recordStage3Sample = (picked: ScaledTokenProb) => {
     setStage3History((prev) => [picked.token, ...prev].slice(0, 5));
@@ -103,9 +175,16 @@ function StarlightDecoderWorkspace() {
     }
   };
 
-  const handleFireStage3Probe = () => {
+  const handleSelectStage3TokenDirect = (picked: ScaledTokenProb) => {
+    clearProbeFlight();
+    recordStage3Sample(picked);
+  };
+
+  const handleFireStage3Probe = (e: MouseEvent<HTMLButtonElement>) => {
+    if (probeFlight?.stageId === 3) return;
     const picked = sampleFromDistribution(stage3Dist);
     recordStage3Sample(picked);
+    launchProbeFlight(3, picked.token, e.currentTarget);
   };
 
   // Stage 4 handlers
@@ -129,9 +208,16 @@ function StarlightDecoderWorkspace() {
     setStage4History((prev) => [picked.token, ...prev].slice(0, 5));
   };
 
-  const handleFireStage4Probe = () => {
+  const handleSelectStage4TokenDirect = (picked: ScaledTokenProb) => {
+    clearProbeFlight();
+    recordStage4Sample(picked);
+  };
+
+  const handleFireStage4Probe = (e: MouseEvent<HTMLButtonElement>) => {
+    if (probeFlight?.stageId === 4) return;
     const picked = sampleFromDistribution(stage4Dist);
     recordStage4Sample(picked);
+    launchProbeFlight(4, picked.token, e.currentTarget);
   };
 
   const handleSelectStage = (stage: StageId) => {
@@ -206,7 +292,7 @@ function StarlightDecoderWorkspace() {
                       step={greedyStep}
                       beamWidth={1}
                       onStepChange={handleGreedyStepChange}
-                      onBeamWidthChange={() => {}}
+                      onBeamWidthChange={() => { }}
                     />
                   )}
                   {stageId === 2 && (
@@ -225,8 +311,9 @@ function StarlightDecoderWorkspace() {
                       temperature={stage3Temp}
                       topP={1.0}
                       onTemperatureChange={setStage3Temp}
-                      onTopPChange={() => {}}
+                      onTopPChange={() => { }}
                       onFireProbe={handleFireStage3Probe}
+                      isReloading={probeFlight?.stageId === 3}
                       sampleHistory={stage3History}
                     />
                   )}
@@ -240,6 +327,7 @@ function StarlightDecoderWorkspace() {
                         onTemperatureChange={handleStage4TempChange}
                         onTopPChange={handleStage4TopPChange}
                         onFireProbe={handleFireStage4Probe}
+                        isReloading={probeFlight?.stageId === 4}
                         sampleHistory={stage4History}
                       />
 
@@ -262,40 +350,106 @@ function StarlightDecoderWorkspace() {
             </div>
 
             {/* Right 60% Persistent Star-Atlas Canvas */}
-            <aside
+            <motion.aside
+              initial={{ x: 24, scale: 0.97 }}
+              animate={{ x: 0, scale: 1 }}
+              transition={{ type: 'spring', stiffness: 260, damping: 24 }}
               data-testid="right-star-canvas"
-              className="lg:col-span-7 lg:sticky lg:top-16 brutal-border brutal-shadow-lg star-grid-bg p-5 min-h-[540px] flex flex-col justify-between"
+              className="lg:col-span-7 lg:sticky lg:top-16 brutal-border brutal-shadow-lg star-grid-bg p-5 min-h-[540px] flex flex-col justify-between overflow-hidden"
             >
               {activeStage === 1 && (
-                <StarTreeCanvas mode="greedy" step={greedyStep} beamWidth={1} />
+                <motion.div
+                  key="canvas-stage-1"
+                  initial={{ y: 12, scale: 0.98 }}
+                  animate={{ y: 0, scale: 1 }}
+                  transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+                  className="h-full flex-1 flex flex-col justify-between"
+                >
+                  <StarTreeCanvas mode="greedy" step={greedyStep} beamWidth={1} />
+                </motion.div>
               )}
               {activeStage === 2 && (
-                <StarTreeCanvas mode="beam" step={beamStep} beamWidth={beamWidth} />
+                <motion.div
+                  key="canvas-stage-2"
+                  initial={{ y: 12, scale: 0.98 }}
+                  animate={{ y: 0, scale: 1 }}
+                  transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+                  className="h-full flex-1 flex flex-col justify-between"
+                >
+                  <StarTreeCanvas mode="beam" step={beamStep} beamWidth={beamWidth} />
+                </motion.div>
               )}
               {activeStage === 3 && (
-                <ProbabilityBarCanvas
-                  mode="temperature"
-                  temperature={stage3Temp}
-                  topP={1.0}
-                  distribution={stage3Dist}
-                  lastSampledToken={stage3History[0] ?? null}
-                  onSelectToken={recordStage3Sample}
-                />
+                <motion.div
+                  key="canvas-stage-3"
+                  initial={{ y: 12, scale: 0.98 }}
+                  animate={{ y: 0, scale: 1 }}
+                  transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+                  className="h-full flex-1 flex flex-col justify-between"
+                >
+                  <ProbabilityBarCanvas
+                    mode="temperature"
+                    temperature={stage3Temp}
+                    topP={1.0}
+                    distribution={stage3Dist}
+                    lastSampledToken={stage3History[0] ?? null}
+                    isProbeInFlight={probeFlight?.stageId === 3}
+                    onSelectToken={handleSelectStage3TokenDirect}
+                  />
+                </motion.div>
               )}
               {activeStage === 4 && (
-                <ProbabilityBarCanvas
-                  mode="top-p"
-                  temperature={stage4Temp}
-                  topP={stage4TopP}
-                  distribution={stage4Dist}
-                  lastSampledToken={stage4History[0] ?? null}
-                  onSelectToken={recordStage4Sample}
-                />
+                <motion.div
+                  key="canvas-stage-4"
+                  initial={{ y: 12, scale: 0.98 }}
+                  animate={{ y: 0, scale: 1 }}
+                  transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+                  className="h-full flex-1 flex flex-col justify-between"
+                >
+                  <ProbabilityBarCanvas
+                    mode="top-p"
+                    temperature={stage4Temp}
+                    topP={stage4TopP}
+                    distribution={stage4Dist}
+                    lastSampledToken={stage4History[0] ?? null}
+                    isProbeInFlight={probeFlight?.stageId === 4}
+                    onSelectToken={handleSelectStage4TokenDirect}
+                  />
+                </motion.div>
               )}
-            </aside>
+            </motion.aside>
           </div>
         )}
       </main>
+
+      {/* Flying Probe Projectile Layer (Fires from Right Side of Button -> Lands on Chosen Right Token Row) */}
+      {probeFlight && (
+        <motion.div
+          key={probeFlight.id}
+          data-testid="flying-probe-badge"
+          data-start-x={String(Math.round(probeFlight.startX))}
+          initial={{
+            x: probeFlight.startX,
+            y: probeFlight.startY,
+            scale: 0.9,
+            rotate: -6,
+          }}
+          animate={{
+            x: probeFlight.endX,
+            y: [
+              probeFlight.startY,
+              Math.min(probeFlight.startY, probeFlight.endY) - 28,
+              probeFlight.endY,
+            ],
+            scale: [0.95, 1.18, 1],
+            rotate: [-6, 3, 0],
+          }}
+          transition={{ duration: PROBE_FLIGHT_MS / 1000, ease: [0.22, 1, 0.36, 1] }}
+          className="fixed top-0 left-0 z-50 pointer-events-none bg-black text-[#FFE600] px-1.5 py-0.5 text-[10px] font-mono font-bold brutal-border-sm brutal-shadow-sm whitespace-nowrap"
+        >
+          {t.ui.probeLandedBadge}
+        </motion.div>
+      )}
     </div>
   );
 }

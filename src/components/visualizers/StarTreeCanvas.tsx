@@ -1,3 +1,4 @@
+import { motion } from 'motion/react';
 import { useLocale } from '../../context/LocaleContext';
 import { BEAM_TREE_DATA, type StarTreeNode } from '../../data/decodingData';
 import { evaluateBeamSearch, type EvaluatedBeamPath } from '../../lib/decodingMath';
@@ -103,8 +104,18 @@ export function StarTreeCanvas({ mode, step, beamWidth }: StarTreeCanvasProps) {
           <div className="font-mono text-xs md:text-sm font-bold flex flex-wrap items-center gap-1.5 mt-0.5">
             <span>"{t.promptPrefix}</span>
             {winningPath && winningPath.tokens.length > 0 ? (
-              <span className="inline-flex items-center gap-1 bg-[#FFE600] brutal-border-sm px-2 py-0.5">
-                {winningPath.tokens.join(' ')}
+              <span className="inline-flex flex-wrap items-center gap-1">
+                {winningPath.tokens.map((token, idx) => (
+                  <motion.span
+                    key={`${idx}-${token}`}
+                    initial={{ scale: 0.75, y: 6 }}
+                    animate={{ scale: 1, y: 0 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+                    className="inline-block bg-[#FFE600] brutal-border-sm px-2 py-0.5"
+                  >
+                    {idx > 0 ? ` ${token}` : token}
+                  </motion.span>
+                ))}
               </span>
             ) : (
               <span className="text-black/40">[ ... ]</span>
@@ -114,14 +125,34 @@ export function StarTreeCanvas({ mode, step, beamWidth }: StarTreeCanvasProps) {
         </div>
 
         <div className="flex items-center gap-2 font-mono text-xs font-bold">
-          <span
+          {/* Animated Beam Window Badge */}
+          <motion.span
+            key={`k-badge-${effectiveK}`}
+            initial={{ scale: 1.25, backgroundColor: '#FF6B6B' }}
+            animate={{ scale: 1, backgroundColor: '#000000' }}
+            transition={{ type: 'spring', stiffness: 320, damping: 20 }}
             data-testid="active-k-readout"
-            className="bg-black text-[#FFE600] px-2.5 py-1 brutal-border-sm"
+            className="bg-black text-[#FFE600] px-2.5 py-1 brutal-border-sm inline-flex items-center gap-1.5"
           >
-            k = {effectiveK}
-          </span>
+            <span>k = {effectiveK}</span>
+            <span className="inline-flex gap-0.5">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <span
+                  key={i}
+                  className={`w-1.5 h-3 border border-black ${
+                    i < effectiveK ? 'bg-[#FFE600]' : 'bg-white/25'
+                  }`}
+                />
+              ))}
+            </span>
+          </motion.span>
+
           {winningPath && (
-            <span
+            <motion.span
+              key={`prob-${winningPath.cumulativeProb}`}
+              initial={{ scale: 1.18 }}
+              animate={{ scale: 1 }}
+              transition={{ type: 'spring', stiffness: 350, damping: 22 }}
               className={`px-2.5 py-1 brutal-border-sm ${
                 winningPath.cumulativeProb >= 0.2
                   ? 'bg-[#A7F3D0] text-black'
@@ -129,7 +160,7 @@ export function StarTreeCanvas({ mode, step, beamWidth }: StarTreeCanvasProps) {
               }`}
             >
               P = {winningPath.cumulativeProb.toFixed(3)}
-            </span>
+            </motion.span>
           )}
         </div>
       </div>
@@ -142,47 +173,66 @@ export function StarTreeCanvas({ mode, step, beamWidth }: StarTreeCanvasProps) {
           role="img"
           aria-label="Star-Token Beam Search Tree"
         >
-          {/* Step Column Headers */}
+          {/* Step Column Headers & Active Step Highlight Column */}
           {[
             { label: t.ui.rootLabel, x: 70 },
             { label: `${t.ui.stepLabel} 1`, x: 270 },
             { label: `${t.ui.stepLabel} 2`, x: 520 },
             { label: `${t.ui.stepLabel} 3`, x: 775 },
-          ].map((col, idx) => (
-            <g key={col.label}>
-              <line
-                x1={col.x}
-                y1={28}
-                x2={col.x}
-                y2={425}
-                stroke="#000000"
-                strokeOpacity={0.12}
-                strokeDasharray="4 4"
-              />
-              <rect
-                x={col.x - 58}
-                y={6}
-                width={116}
-                height={22}
-                fill={idx <= step ? '#FFE600' : '#E5E7EB'}
-                stroke="#000000"
-                strokeWidth={2}
-              />
-              <text
-                x={col.x}
-                y={21}
-                textAnchor="middle"
-                className="font-mono text-[10px] font-bold fill-black"
-              >
-                {col.label}
-              </text>
-            </g>
-          ))}
+          ].map((col, idx) => {
+            const isCurrentStep = idx === step && step > 0;
+            return (
+              <g key={col.label}>
+                {isCurrentStep && (
+                  <motion.rect
+                    layoutId="active-step-column-highlight"
+                    x={col.x - 74}
+                    y={32}
+                    width={148}
+                    height={395}
+                    fill="#FFE600"
+                    fillOpacity={0.18}
+                    stroke="#000000"
+                    strokeWidth={1.5}
+                    strokeDasharray="4 4"
+                    transition={{ type: 'spring', stiffness: 280, damping: 26 }}
+                  />
+                )}
+                <line
+                  x1={col.x}
+                  y1={28}
+                  x2={col.x}
+                  y2={425}
+                  stroke="#000000"
+                  strokeOpacity={0.12}
+                  strokeDasharray="4 4"
+                />
+                <rect
+                  x={col.x - 58}
+                  y={6}
+                  width={116}
+                  height={22}
+                  fill={idx <= step ? '#FFE600' : '#E5E7EB'}
+                  stroke="#000000"
+                  strokeWidth={2}
+                />
+                <text
+                  x={col.x}
+                  y={21}
+                  textAnchor="middle"
+                  className="font-mono text-[10px] font-bold fill-black"
+                >
+                  {col.label}
+                </text>
+              </g>
+            );
+          })}
 
-          {/* Connector Beams */}
+          {/* Animated Connector Beams */}
           {ALL_NODES.filter((n) => n.parentId).map((item) => {
             const parent = NODE_COORDS[item.parentId!];
             const state = getNodeState(item.node.id, item.depth, step, paths);
+            const isReached = state.status !== 'unreached';
 
             let stroke = '#9CA3AF';
             let strokeWidth = 2;
@@ -190,11 +240,11 @@ export function StarTreeCanvas({ mode, step, beamWidth }: StarTreeCanvasProps) {
 
             if (state.status === 'winner') {
               stroke = '#FF6B6B';
-              strokeWidth = 4.5;
+              strokeWidth = 5;
               dashArray = 'none';
             } else if (state.status === 'active') {
               stroke = '#000000';
-              strokeWidth = 3;
+              strokeWidth = 3.5;
               dashArray = 'none';
             } else if (state.status === 'pruned') {
               stroke = '#6B7280';
@@ -202,22 +252,45 @@ export function StarTreeCanvas({ mode, step, beamWidth }: StarTreeCanvasProps) {
               dashArray = '4 4';
             }
 
+            const dPath = `M ${parent.x + 56} ${parent.y} C ${(parent.x + item.x) / 2} ${parent.y}, ${(parent.x + item.x) / 2} ${item.y}, ${item.x - 68} ${item.y}`;
+
             return (
-              <path
-                key={`edge-${item.node.id}`}
-                d={`M ${parent.x + 56} ${parent.y} C ${(parent.x + item.x) / 2} ${parent.y}, ${(parent.x + item.x) / 2} ${item.y}, ${item.x - 68} ${item.y}`}
-                fill="none"
-                stroke={stroke}
-                strokeWidth={strokeWidth}
-                strokeDasharray={dashArray}
-              />
+              <g key={`edge-group-${item.node.id}`}>
+                {/* Background faint guide track */}
+                <path
+                  d={dPath}
+                  fill="none"
+                  stroke="#CBD5E1"
+                  strokeWidth={1.5}
+                  strokeDasharray="4 4"
+                />
+                {/* Animated active/pruned beam */}
+                <motion.path
+                  d={dPath}
+                  fill="none"
+                  initial={false}
+                  animate={{
+                    pathLength: isReached ? 1 : 0,
+                    opacity: isReached ? 1 : 0,
+                    stroke,
+                    strokeWidth,
+                  }}
+                  transition={{
+                    pathLength: { type: 'spring', stiffness: 220, damping: 26 },
+                    opacity: { duration: 0.15 },
+                    strokeWidth: { type: 'spring', stiffness: 300, damping: 20 },
+                  }}
+                  strokeDasharray={dashArray}
+                />
+              </g>
             );
           })}
 
-          {/* Star-Token Nodes */}
+          {/* Animated Star-Token Nodes */}
           {ALL_NODES.map((item) => {
             const state = getNodeState(item.node.id, item.depth, step, paths);
             const isRoot = item.depth === 0;
+            const isReached = state.status !== 'unreached';
 
             let bg = '#FFFFFF';
             let textColor = '#000000';
@@ -240,58 +313,82 @@ export function StarTreeCanvas({ mode, step, beamWidth }: StarTreeCanvasProps) {
 
             const boxW = isRoot ? 105 : 136;
             const boxH = 46;
+            const targetScale = isRoot
+              ? 1
+              : state.status === 'winner'
+              ? 1.05
+              : state.status === 'active'
+              ? 1.01
+              : state.status === 'pruned'
+              ? 0.94
+              : 0.88;
 
             return (
               <g
                 key={item.node.id}
-                transform={`translate(${item.x - boxW / 2}, ${item.y - boxH / 2})`}
+                transform={`translate(${item.x}, ${item.y})`}
               >
-                {/* Hard Offset Shadow */}
-                <rect
-                  x={3}
-                  y={3}
-                  width={boxW}
-                  height={boxH}
-                  fill="#000000"
-                  opacity={state.status === 'unreached' ? 0.2 : 1}
-                />
-                {/* Node Box */}
-                <rect
-                  x={0}
-                  y={0}
-                  width={boxW}
-                  height={boxH}
-                  fill={bg}
-                  stroke="#000000"
-                  strokeWidth={2.5}
-                />
-                {/* Token Label */}
-                <text
-                  x={boxW / 2}
-                  y={19}
-                  textAnchor="middle"
-                  fill={textColor}
-                  style={{
-                    textDecoration: state.status === 'pruned' ? 'line-through' : 'none',
+                <motion.g
+                  initial={false}
+                  animate={{
+                    scale: targetScale,
+                    opacity: isReached ? 1 : 0.45,
                   }}
-                  className="font-mono text-[13px] font-bold"
+                  transition={{ type: 'spring', stiffness: 320, damping: 22 }}
                 >
-                  {state.status === 'winner' ? '★ ' : state.status === 'pruned' ? '✕ ' : '● '}
-                  "{item.node.token}"
-                </text>
-                {/* Probability / Pruned Sub-Label */}
-                <text
-                  x={boxW / 2}
-                  y={36}
-                  textAnchor="middle"
-                  fill={textColor}
-                  className="font-mono text-[10px] font-bold"
-                >
-                  {badgeText}
-                  {item.depth === 3 && state.cumulativeProb !== undefined
-                    ? ` | Σ=${state.cumulativeProb.toFixed(3)}`
-                    : ''}
-                </text>
+                  <g transform={`translate(${-boxW / 2}, ${-boxH / 2})`}>
+                    {/* Hard Offset Shadow */}
+                    <rect
+                      x={3}
+                      y={3}
+                      width={boxW}
+                      height={boxH}
+                      fill="#000000"
+                      opacity={isReached ? 1 : 0.2}
+                    />
+                    {/* Node Box */}
+                    <rect
+                      x={0}
+                      y={0}
+                      width={boxW}
+                      height={boxH}
+                      fill={bg}
+                      stroke="#000000"
+                      strokeWidth={state.status === 'winner' ? 3 : 2.5}
+                    />
+                    {/* Token Label */}
+                    <text
+                      x={boxW / 2}
+                      y={19}
+                      textAnchor="middle"
+                      fill={textColor}
+                      style={{
+                        textDecoration: state.status === 'pruned' ? 'line-through' : 'none',
+                      }}
+                      className="font-mono text-[13px] font-bold"
+                    >
+                      {state.status === 'winner'
+                        ? '★ '
+                        : state.status === 'pruned'
+                        ? '✕ '
+                        : '● '}
+                      "{item.node.token}"
+                    </text>
+                    {/* Probability / Pruned Sub-Label */}
+                    <text
+                      x={boxW / 2}
+                      y={36}
+                      textAnchor="middle"
+                      fill={textColor}
+                      className="font-mono text-[10px] font-bold"
+                    >
+                      {badgeText}
+                      {item.depth === 3 && state.cumulativeProb !== undefined
+                        ? ` | Σ=${state.cumulativeProb.toFixed(3)}`
+                        : ''}
+                    </text>
+                  </g>
+                </motion.g>
               </g>
             );
           })}
@@ -313,7 +410,8 @@ export function StarTreeCanvas({ mode, step, beamWidth }: StarTreeCanvasProps) {
         </div>
         {winningPath && (
           <span>
-            {t.ui.sequenceProbability} <strong>{(winningPath.cumulativeProb * 100).toFixed(1)}%</strong>
+            {t.ui.sequenceProbability}{' '}
+            <strong>{(winningPath.cumulativeProb * 100).toFixed(1)}%</strong>
           </span>
         )}
       </div>

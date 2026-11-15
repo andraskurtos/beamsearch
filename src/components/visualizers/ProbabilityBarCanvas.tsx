@@ -8,6 +8,7 @@ interface ProbabilityBarCanvasProps {
   topP: number;
   distribution: ScaledTokenProb[];
   lastSampledToken: string | null;
+  isProbeInFlight?: boolean;
   onSelectToken?: (item: ScaledTokenProb) => void;
 }
 
@@ -17,6 +18,7 @@ export function ProbabilityBarCanvas({
   topP,
   distribution,
   lastSampledToken,
+  isProbeInFlight = false,
   onSelectToken,
 }: ProbabilityBarCanvasProps) {
   const { t } = useLocale();
@@ -70,6 +72,7 @@ export function ProbabilityBarCanvas({
         <div className="flex flex-col gap-2">
           {distribution.map((item) => {
             const isSampled = lastSampledToken === item.token;
+            const showLanded = isSampled && !isProbeInFlight;
             const displayProb = mode === 'top-p' ? item.finalProb : item.rawProb;
             const widthPct = Math.max(displayProb * 100, item.inNucleus ? 3 : 0);
 
@@ -104,7 +107,7 @@ export function ProbabilityBarCanvas({
                 className={`brutal-border-sm p-2 transition-all ${
                   !item.inNucleus
                     ? 'bg-[#E5E7EB] opacity-65 cursor-not-allowed'
-                    : isSampled
+                    : showLanded
                     ? 'bg-[#FFFDF7] ring-2 ring-black brutal-shadow-sm cursor-pointer'
                     : 'bg-white hover:bg-[#FFFDF7] cursor-pointer'
                 }`}
@@ -124,11 +127,23 @@ export function ProbabilityBarCanvas({
                     <span className="text-[10px] text-black/60">
                       z={item.logit.toFixed(2)}
                     </span>
-                    {isSampled && (
-                      <span className="bg-black text-[#FFE600] px-1.5 py-0.2 text-[10px] font-bold">
-                        {t.ui.probeLandedBadge}
-                      </span>
-                    )}
+                    <span
+                      data-probe-target={item.token}
+                      className="inline-flex items-center min-h-[18px]"
+                    >
+                      {showLanded && (
+                        <motion.span
+                          key={`landed-${item.token}`}
+                          data-testid="landed-probe-badge"
+                          initial={{ scale: 1.28 }}
+                          animate={{ scale: 1 }}
+                          transition={{ type: 'spring', stiffness: 420, damping: 20 }}
+                          className="bg-black text-[#FFE600] px-1.5 py-0.2 text-[10px] font-bold brutal-border-sm"
+                        >
+                          {t.ui.probeLandedBadge}
+                        </motion.span>
+                      )}
+                    </span>
                   </div>
 
                   <div className="flex items-center gap-2 font-bold">

@@ -31,6 +31,7 @@ export interface LocaleSchema {
     nextStage: string;
     prevStage: string;
     stepAutopilot: string;
+    backstep: string;
     reset: string;
     beamWidthLabel: string;
     stepLabel: string;

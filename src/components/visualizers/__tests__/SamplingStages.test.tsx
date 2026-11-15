@@ -1,20 +1,60 @@
-import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect } from 'vitest';
+import { render, screen, fireEvent, act } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
 import App from '../../../App';
 
 describe('Stages 3 & 4: Temperature & Top-P Nucleus Sampling', () => {
-  it('reshapes probability bars when Temperature changes and unlocks Stage 3 on creative sample', () => {
-    render(<App />);
-    fireEvent.click(screen.getByTestId('nav-tab-3'));
+  it('fires a flying probe from the button, locks and reloads the button during flight, and locks directly onto a bar when clicked', () => {
+    vi.useFakeTimers();
+    try {
+      render(<App />);
+      fireEvent.click(screen.getByTestId('nav-tab-3'));
 
-    const tempSlider = screen.getByTestId('temperature-slider-3');
-    fireEvent.change(tempSlider, { target: { value: '1.5' } });
+      const tempSlider = screen.getByTestId('temperature-slider-3');
+      fireEvent.change(tempSlider, { target: { value: '1.5' } });
 
-    const fireBtn = screen.getByTestId('fire-probe-btn-3');
-    for (let i = 0; i < 40; i++) {
+      const fireBtn = screen.getByTestId('fire-probe-btn-3');
+      expect(fireBtn).not.toBeDisabled();
+
+      vi.spyOn(fireBtn, 'getBoundingClientRect').mockReturnValue({
+        left: 40,
+        right: 340,
+        top: 200,
+        bottom: 240,
+        width: 300,
+        height: 40,
+        x: 40,
+        y: 200,
+        toJSON: () => ({}),
+      });
+
+      // Click Fire Sample Probe: should launch flying probe from right-hand side of button & lock/reload button
       fireEvent.click(fireBtn);
+      expect(fireBtn).toBeDisabled();
+      expect(screen.getByTestId('probe-reload-fill-3')).toBeInTheDocument();
+      const flyingBadge = screen.getByTestId('flying-probe-badge');
+      expect(flyingBadge).toBeInTheDocument();
+      expect(flyingBadge.getAttribute('data-start-x')).toBe('250');
+      expect(screen.queryByTestId('landed-probe-badge')).not.toBeInTheDocument();
+
+      // Complete flight & reload (450ms)
+      act(() => {
+        vi.advanceTimersByTime(460);
+      });
+
+      expect(fireBtn).not.toBeDisabled();
+      expect(screen.queryByTestId('flying-probe-badge')).not.toBeInTheDocument();
+      expect(screen.getByTestId('landed-probe-badge')).toBeInTheDocument();
+      expect(screen.getByTestId('sample-history-3').textContent?.length).toBeGreaterThan(0);
+
+      // Direct click on a creative bar ("cathedral") should immediately lock onto it without flight/reload lock
+      fireEvent.click(screen.getByTestId('token-bar-cathedral'));
+      expect(fireBtn).not.toBeDisabled();
+      expect(screen.queryByTestId('flying-probe-badge')).not.toBeInTheDocument();
+      expect(screen.getByTestId('landed-probe-badge')).toBeInTheDocument();
+      expect(screen.getByTestId('math-drawer-3')).toBeVisible();
+    } finally {
+      vi.useRealTimers();
     }
-    expect(screen.getByTestId('sample-history-3').textContent?.length).toBeGreaterThan(0);
   });
 
   it('unlocks Stage 4 when T >= 1.3 and Top-P cuts off garbage tail ("banana", "404_error") while keeping creative tokens', () => {
